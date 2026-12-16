@@ -1,0 +1,233 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (Release / AnyCPU)
+    runs-on: windows-2022
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup NuGet
+        uses: NuGet/setup-nuget@v2
+
+      - name: Install .NET Framework 4.0 reference assemblies
+        shell: pwsh
+        run: |
+          $url = 'https://api.nuget.org/v3-flatcontainer/microsoft.netframework.referenceassemblies.net40/1.0.3/microsoft.netframework.referenceassemblies.net40.1.0.3.nupkg'
+          $nupkg = Join-Path $env:TEMP 'net40-reference-assemblies.nupkg'
+          $zip = Join-Path $env:TEMP 'net40-reference-assemblies.zip'
+          $packageRoot = Join-Path $env:TEMP 'net40-reference-assemblies'
+          Invoke-WebRequest -Uri $url -OutFile $nupkg
+          Copy-Item $nupkg $zip -Force
+          if (Test-Path $packageRoot) { Remove-Item $packageRoot -Recurse -Force }
+          Expand-Archive -Path $zip -DestinationPath $packageRoot -Force
+          $source = Join-Path $packageRoot 'build\.NETFramework\v4.0'
+          $destination = 'C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.0'
+          if (-not (Test-Path $source)) {
+            throw "Reference assemblies not found: $source"
+          }
+          New-Item -ItemType Directory -Force $destination | Out-Null
+          Copy-Item "$source\*" -Destination $destination -Recurse -Force
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:GITHUB_WORKSPACE 'build.log'
+          $fileVersion = ''
+          if ($env:GITHUB_REF -like 'refs/tags/v*') {
+            $fileVersion = $env:GITHUB_REF_NAME -replace '^v', ''
+            if (($fileVersion -split '\.').Count -eq 3) {
+              $fileVersion = "$fileVersion.0"
+            }
+          }
+          $buildArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '.\build.ps1', '-Configuration', 'Release')
+          if ($fileVersion) {
+            $buildArgs += @('-FileVersion', $fileVersion)
+          }
+          try {
+            & powershell @buildArgs 2>&1 | Tee-Object -FilePath $log
+            if ($LASTEXITCODE -ne 0) {
+              throw "build.ps1 exited with $LASTEXITCODE"
+            }
+          }
+          catch {
+            $_ | Out-String | Add-Content $log
+            Get-Content $log | Select-Object -Last 40 |
+              ForEach-Object { Write-Output "::error title=Build failure::$_" }
+            throw
+          }
+
+      - name: Upload build artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Win32.SyncCenter-${{ github.sha }}
+          if-no-files-found: warn
+          path: |
+            src/Win32.SyncCenter/bin/Release/
+            src/Win32.SyncCenter.Demo/bin/Release/
+            build.log
+
+  publish:
+    name: Publish NuGet (tag)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 20
+    environment: production
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup NuGet
+        uses: NuGet/setup-nuget@v2
+
+      - name: Install .NET Framework 4.0 reference assemblies
+        shell: pwsh
+        run: |
+          $url = 'https://api.nuget.org/v3-flatcontainer/microsoft.netframework.referenceassemblies.net40/1.0.3/microsoft.netframework.referenceassemblies.net40.1.0.3.nupkg'
+          $nupkg = Join-Path $env:TEMP 'net40-reference-assemblies.nupkg'
+          $zip = Join-Path $env:TEMP 'net40-reference-assemblies.zip'
+          $packageRoot = Join-Path $env:TEMP 'net40-reference-assemblies'
+          Invoke-WebRequest -Uri $url -OutFile $nupkg
+          Copy-Item $nupkg $zip -Force
+          if (Test-Path $packageRoot) { Remove-Item $packageRoot -Recurse -Force }
+          Expand-Archive -Path $zip -DestinationPath $packageRoot -Force
+          $source = Join-Path $packageRoot 'build\.NETFramework\v4.0'
+          $destination = 'C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.0'
+          if (-not (Test-Path $source)) {
+            throw "Reference assemblies not found: $source"
+          }
+          New-Item -ItemType Directory -Force $destination | Out-Null
+          Copy-Item "$source\*" -Destination $destination -Recurse -Force
+
+      - name: Build Release
+        shell: pwsh
+        run: |
+          $fileVersion = ''
+          if ($env:GITHUB_REF -like 'refs/tags/v*') {
+            $fileVersion = $env:GITHUB_REF_NAME -replace '^v', ''
+            if (($fileVersion -split '\.').Count -eq 3) {
+              $fileVersion = "$fileVersion.0"
+            }
+          }
+          $buildArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '.\build.ps1', '-Configuration', 'Release')
+          if ($fileVersion) {
+            $buildArgs += @('-FileVersion', $fileVersion)
+          }
+          powershell @buildArgs
+          if ($LASTEXITCODE -ne 0) {
+            throw "build.ps1 exited with $LASTEXITCODE"
+          }
+
+      - name: Pack
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          if ([string]::IsNullOrWhiteSpace($version)) {
+            throw 'Tag must look like v1.0.0.'
+          }
+          New-Item -ItemType Directory -Force .\artifacts\nuget | Out-Null
+          $packLog = Join-Path $env:GITHUB_WORKSPACE 'pack.log'
+          nuget pack .\src\Win32.SyncCenter\Win32.SyncCenter.nuspec `
+            -Version $version `
+            -OutputDirectory .\artifacts\nuget 2>&1 |
+            Tee-Object -FilePath $packLog
+          if ($LASTEXITCODE -ne 0) {
+            Get-Content $packLog | ForEach-Object { Write-Output "::error title=NuGet pack::$_" }
+            throw "nuget pack exited with $LASTEXITCODE"
+          }
+
+      - name: NuGet login (Trusted Publishing)
+        uses: NuGet/login@v1
+        id: nuget-login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Inspect package
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          $package = ".\artifacts\nuget\Win32.SyncCenter.$version.nupkg"
+          $dir = Join-Path $env:RUNNER_TEMP 'nupkg'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Expand-Archive -Path $package -DestinationPath $dir -Force
+          $nuspec = Get-ChildItem $dir -Filter *.nuspec | Select-Object -First 1
+          [xml]$spec = (Get-Content $nuspec.FullName -Raw)
+          $inner = $spec.package.metadata.version
+          Write-Output "tag version   : $version"
+          Write-Output "nuspec version: $inner"
+          Write-Output "package size  : $((Get-Item $package).Length)"
+          if ($inner -ne $version) {
+            throw "nuspec declares $inner but the tag says $version"
+          }
+
+      - name: Push to nuget.org
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          $package = ".\artifacts\nuget\Win32.SyncCenter.$version.nupkg"
+          if (-not (Test-Path $package)) {
+            throw "Package not found: $package"
+          }
+          $pushLog = Join-Path $env:GITHUB_WORKSPACE 'push.log'
+          nuget push $package `
+            -Source https://api.nuget.org/v3/index.json `
+            -ApiKey ${{ steps.nuget-login.outputs.NUGET_API_KEY }} `
+            -SkipDuplicate 2>&1 |
+            Tee-Object -FilePath $pushLog
+          if ($LASTEXITCODE -ne 0) {
+            Get-Content $pushLog | ForEach-Object { Write-Output "::error title=NuGet push::$_" }
+            throw "nuget push exited with $LASTEXITCODE"
+          }
+
+      - name: Verify publication
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          for ($i = 1; $i -le 6; $i++) {
+            $uri = 'https://api.nuget.org/v3-flatcontainer/win32.synccenter/index.json'
+            try {
+              $json = Invoke-RestMethod -Uri $uri -UseBasicParsing
+              if ($json.versions -contains $version) {
+                Write-Output "$version is live on nuget.org"
+                exit 0
+              }
+            }
+            catch { }
+            Write-Output "attempt $i : $version is not visible yet"
+            Start-Sleep -Seconds 20
+          }
+          Write-Output "::warning title=NuGet verify::$version is not visible yet; the feed lags behind the push"
+          exit 0

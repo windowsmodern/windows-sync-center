@@ -1,0 +1,83 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+using Win32.SyncCenter;
+
+namespace Win32.SyncCenter
+{
+    public static class IconUtil
+    {
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint ExtractIconEx(string lpszFile, int nIconIndex, IntPtr[] phiconLarge, IntPtr[] phiconSmall, uint nIcons);
+
+        [DllImport("user32.dll")]
+        private static extern bool DestroyIcon(IntPtr hIcon);
+
+        public static Bitmap ToBitmap(IntPtr hIcon, int size)
+        {
+            if (hIcon == IntPtr.Zero) return null;
+            try
+            {
+                using (var icon = Icon.FromHandle(hIcon))
+                using (var source = icon.ToBitmap())
+                {
+                    if (source.Width == size && source.Height == size) return new Bitmap(source);
+                    var result = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+                    using (var g = Graphics.FromImage(result))
+                    {
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        g.SmoothingMode = SmoothingMode.HighQuality;
+                        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                        g.Clear(Color.Transparent);
+                        g.DrawImage(source, new Rectangle(0, 0, size, size));
+                    }
+                    return result;
+                }
+            }
+            catch { return null; }
+        }
+
+        public static Bitmap TryLoadFromIconLocation(string location)
+        {
+            if (string.IsNullOrEmpty(location)) return null;
+            try
+            {
+                string expanded = Environment.ExpandEnvironmentVariables(location.Trim());
+                string file = expanded;
+                int index = 0;
+                int comma = expanded.LastIndexOf(',');
+                if (comma > 0)
+                {
+                    string idxText = expanded.Substring(comma + 1).Trim();
+                    int parsed;
+                    if (int.TryParse(idxText, out parsed))
+                    {
+                        index = parsed;
+                        file = expanded.Substring(0, comma).Trim().Trim('"');
+                    }
+                }
+                var small = new IntPtr[1];
+                uint count = ExtractIconEx(file, index, null, small, 1);
+                if (count == 0 || small[0] == IntPtr.Zero)
+                {
+                    var large = new IntPtr[1];
+                    count = ExtractIconEx(file, index, large, null, 1);
+                    if (count == 0 || large[0] == IntPtr.Zero) return null;
+                    try { return ToBitmap(large[0], 16); }
+                    finally { DestroyIcon(large[0]); }
+                }
+                try { return ToBitmap(small[0], 16); }
+                finally { DestroyIcon(small[0]); }
+            }
+            catch { return null; }
+        }
+
+        public static Bitmap GetFallbackBitmap()
+        {
+            try { return ToBitmap(SystemIcons.Application.Handle, 16); }
+            catch { return new Bitmap(16, 16); }
+        }
+    }
+}

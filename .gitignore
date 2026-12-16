@@ -1,0 +1,28 @@
+# Build output
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userprefs
+packages/
+artifacts/
+
+# Local test helpers and logs
+.tmp/
+TestResults/
+*.nupkg
+*.snupkg
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Local NuGet state
+NuGet/
+
+# Local test reports, logs and screenshots
+docs/*.txt
+docs/*.log
+docs/*.xml
+docs/*.png

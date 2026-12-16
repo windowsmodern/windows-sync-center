@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2010/07/nuspec.xsd">
+  <metadata>
+    <id>Win32.SyncCenter</id>
+    <version>$version$</version>
+    <title>Win32.SyncCenter</title>
+    <authors>BruceWinter</authors>
+    <owners>BruceWinter</owners>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <description>Unified Windows Sync Center library for Windows XP through Windows 10. Supports legacy ISyncMgrSynchronize/Synchronization Manager on XP and modern ISyncMgrHandler/ISyncMgrControl on Vista and later.</description>
+    <language>zh-CN</language>
+    <dependencies>
+      <group targetFramework=".NETFramework4.0" />
+    </dependencies>
+    <tags>windows;sync;center;mobsync;syncmanager;win32;net40</tags>
+    <projectUrl>https://github.com/windowsmodern/windows-sync-center</projectUrl>
+    <repository type="git" url="https://github.com/windowsmodern/windows-sync-center.git" />
+  </metadata>
+  <files>
+    <file src="bin\Release\Win32.SyncCenter.dll" target="lib\net40" />
+    <file src="bin\Release\Win32.SyncCenter.pdb" target="lib\net40" />
+  </files>
+</package>
