@@ -44,7 +44,7 @@ A unified Windows Sync Center library for Windows XP through Windows 10.
 
 ## Limitations
 
-- Legacy `ISyncMgrSynchronize` callbacks only cover sync operations initiated and hosted by this library. Synchronization started by the system `mobsync.exe` is observed through its UI windows; that is not an official API and depends on the XP dialog layout (localized text detection is avoided).
+- Legacy `ISyncMgrSynchronize` callbacks only cover sync operations initiated and hosted by this library. Synchronization started by the system `mobsync.exe` is observed through its UI windows; that is not an official API and depends on the XP dialog layout. Progress and completion detection use window structure, while per-row severity (`ExternalSyncRow.State`) is a best-effort classification of the localized UI status text.
 - `SYNCMGRITEM` does not contain the underlying folder path or PIDL; folder thumbnails require a handler-specific path plus Shell APIs such as `IExtractImage` / `IExtractIcon` / `SHGetFileInfo`.
 - Last sync time depends on the handler; XP has no single global storage for it.
 - Legacy stop is cooperative: the handler checks the cancellation return from `Progress`, so an in-progress item may still complete.
@@ -80,15 +80,16 @@ Main public types:
 
 - `SyncCenter`, `SyncCenterBackend`: backend detection, enumeration and system UI
 - `HandlerSnapshot`, `ItemSnapshot`, `HandlerRegistration`: handler/item snapshots
-- `SyncJob`, `SyncRunner`, `ModernSyncRunner`, `SyncRunItemResult`, `ProgressSnapshot`: sync execution
+- `SyncJob`, `SyncRunner`, `ModernSyncRunner`, `SyncRunItemResult`, `ProgressSnapshot`: sync execution with structured `Status` / `Severity` fields
 - `SyncHistoryStore`, `SyncHistoryBuilder`, `SyncHistorySession`, `SyncHistoryEntry`: history persistence
 - `SettingsStore`, `AppSettings`: settings persistence
-- `ExternalSyncMonitor`, `ExternalSyncState`: XP `mobsync` window monitoring
+- `SyncStatus`, `SyncRunStatus`, `SyncSeverity`: localization-independent status/severity mapping
+- `ExternalSyncMonitor`, `ExternalSyncState`, `ExternalSyncRowState`: XP `mobsync` window monitoring
 - `ScheduledSync`, `TaskSchedulerHelper`: headless scheduled sync and Task Scheduler integration
 - `PropertiesRunner`: legacy XP properties dialog
 
 ## Code structure
 
-- `src/Win32.SyncCenter/`: `SyncCenter.cs`, `Models.cs`, `SyncMgrInterop.cs`, `SyncDiscovery.cs`, `SyncRunner.cs`, `SyncMgrModernInterop.cs`, `ModernSyncCenter.cs`, `ModernSyncRunner.cs`, `SyncHistory.cs`, `Settings.cs`, `PropertiesRunner.cs`, `ExternalSyncMonitor.cs`, `MessagePump.cs`, `ScheduledSync.cs`, `TaskSchedulerHelper.cs`, `IconUtil.cs`, `Properties/AssemblyInfo.cs`
+- `src/Win32.SyncCenter/`: `SyncCenter.cs`, `Models.cs`, `SyncMgrInterop.cs`, `SyncDiscovery.cs`, `SyncRunner.cs`, `SyncMgrModernInterop.cs`, `ModernSyncCenter.cs`, `ModernSyncRunner.cs`, `SyncHistory.cs`, `Settings.cs`, `PropertiesRunner.cs`, `SyncStatus.cs`, `ExternalSyncMonitor.cs`, `MessagePump.cs`, `ScheduledSync.cs`, `TaskSchedulerHelper.cs`, `IconUtil.cs`, `Properties/AssemblyInfo.cs`
 - `src/Win32.SyncCenter.Demo/`: `MainForm.cs`, `Program.cs`, `Probe.cs`, `SyncProbe.cs`, `CancelProbe.cs`, `PropertiesProbe.cs`, `ExternalWatchProbe.cs`, `App.config`, `app.manifest`
 - `docs/`: API guides

@@ -43,6 +43,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Models.cs" />
+    <Compile Include="SyncStatus.cs" />
     <Compile Include="IconUtil.cs" />
     <Compile Include="SyncMgrInterop.cs" />
     <Compile Include="SyncDiscovery.cs" />

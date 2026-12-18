@@ -5,11 +5,50 @@ using System.Text;
 
 namespace Win32.SyncCenter
 {
+    public enum ExternalSyncRowState
+    {
+        Unknown = 0,
+        Active,
+        Succeeded,
+        Warning,
+        Error
+    }
+
+    public static class ExternalSyncStatus
+    {
+        public static ExternalSyncRowState Classify(string status, string detail)
+        {
+            string s = (status ?? "").Trim();
+            string d = (detail ?? "").Trim();
+            if (s.Length > 0)
+            {
+                if (Has(s, "失败", "错误", "出错", "无法", "failed", "fail", "error")) return ExternalSyncRowState.Error;
+                if (Has(s, "警告", "warning")) return ExternalSyncRowState.Warning;
+                if (Has(s, "成功", "完成", "已更新", "已同步", "跳过", "取消", "停止", "success", "succeeded", "completed", "done", "skipped", "cancel", "stopped")) return ExternalSyncRowState.Succeeded;
+                if (Has(s, "正在", "同步中", "等待", "准备", "处理中", "搁置", "synchronizing", "updating", "pending", "queued", "connecting", "retrying", "paused")) return ExternalSyncRowState.Active;
+            }
+            if (Has(d, "警告", "warning")) return ExternalSyncRowState.Warning;
+            if (s.Length == 0 && Has(d, "失败", "错误", "failed", "error")) return ExternalSyncRowState.Error;
+            return ExternalSyncRowState.Active;
+        }
+
+        private static bool Has(string text, params string[] values)
+        {
+            if (string.IsNullOrEmpty(text) || values == null) return false;
+            for (int i = 0; i < values.Length; i++)
+            {
+                if (!string.IsNullOrEmpty(values[i]) && text.IndexOf(values[i], StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            }
+            return false;
+        }
+    }
+
     public sealed class ExternalSyncRow
     {
         public string Item = "";
         public string Status = "";
         public string Detail = "";
+        public ExternalSyncRowState State = ExternalSyncRowState.Unknown;
     }
 
     public sealed class ExternalSyncState
@@ -215,6 +254,7 @@ namespace Win32.SyncCenter
                             row.Status = cols2.Count > 1 ? cols2[1] : "";
                             row.Detail = "";
                         }
+                        row.State = ExternalSyncStatus.Classify(row.Status, row.Detail);
                         rows.Add(row);
                     }
                 }

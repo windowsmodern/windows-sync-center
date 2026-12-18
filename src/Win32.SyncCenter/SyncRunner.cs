@@ -21,6 +21,10 @@ namespace Win32.SyncCenter
         public string StatusText = "";
         public string Detail = "";
         public bool IsTerminal;
+        public SyncRunStatus Status = SyncRunStatus.Pending;
+        public SyncSeverity Severity = SyncSeverity.None;
+        public int ErrorCount;
+        public int ConflictCount;
     }
 
     public sealed class ProgressSnapshot
@@ -32,6 +36,8 @@ namespace Win32.SyncCenter
         public string StatusText;
         public bool HasStatusType;
         public uint StatusType;
+        public SyncRunStatus Status = SyncRunStatus.Unknown;
+        public SyncSeverity Severity = SyncSeverity.None;
         public bool HasProgressValue;
         public int ProgressValue;
         public bool HasProgressMax;
@@ -77,6 +83,8 @@ namespace Win32.SyncCenter
                     r.ItemName = item.Name;
                     r.StatusType = "PENDING";
                     r.StatusText = "等待同步";
+                    r.Status = SyncRunStatus.Pending;
+                    r.Severity = SyncSeverity.None;
                     _results.Add(r);
                 }
             }
@@ -129,6 +137,10 @@ namespace Win32.SyncCenter
                     copy.StatusText = r.StatusText;
                     copy.Detail = r.Detail;
                     copy.IsTerminal = r.IsTerminal;
+                    copy.Status = r.Status;
+                    copy.Severity = r.Severity;
+                    copy.ErrorCount = r.ErrorCount;
+                    copy.ConflictCount = r.ConflictCount;
                     list.Add(copy);
                 }
                 return list;
@@ -169,7 +181,9 @@ namespace Win32.SyncCenter
                 if (hasStatusType && !string.IsNullOrEmpty(statusType))
                 {
                     match.StatusType = statusType;
+                    match.Status = SyncStatus.Parse(statusType);
                     match.IsTerminal = IsTerminalStatus(statusType);
+                    if (match.Status == SyncRunStatus.Failed) match.Severity = SyncStatus.Max(match.Severity, SyncSeverity.Error);
                 }
                 if (hasStatusText) match.StatusText = statusText ?? "";
             }
@@ -181,6 +195,7 @@ namespace Win32.SyncCenter
             {
                 SyncRunItemResult match = FindResult(handlerName, itemId);
                 if (match == null) return;
+                match.Severity = SyncStatus.Max(match.Severity, SyncStatus.FromLegacyLogLevel(level));
                 string prefix = level >= 3 ? "错误: " : (level == 2 ? "警告: " : "");
                 string line = prefix + (text ?? "");
                 if (!string.IsNullOrEmpty(match.Detail)) match.Detail += " | ";
@@ -197,6 +212,8 @@ namespace Win32.SyncCenter
                     SyncRunItemResult match = FindResult(job.Handler.Name, it.ItemId);
                     if (match == null || match.IsTerminal) continue;
                     match.StatusType = statusType;
+                    match.Status = SyncStatus.Parse(statusType);
+                    if (match.Status == SyncRunStatus.Failed) match.Severity = SyncStatus.Max(match.Severity, SyncSeverity.Error);
                     match.StatusText = statusText;
                     if (terminal) match.IsTerminal = true;
                 }
@@ -371,6 +388,8 @@ namespace Win32.SyncCenter
                 StatusText = statusText,
                 HasStatusType = (mask & 0x2) != 0,
                 StatusType = statusType,
+                Status = (mask & 0x2) != 0 ? SyncStatus.FromLegacyStatus(statusType) : SyncRunStatus.Unknown,
+                Severity = (mask & 0x2) != 0 ? SyncStatus.SeverityOf(SyncStatus.FromLegacyStatus(statusType)) : SyncSeverity.None,
                 HasProgressValue = (mask & 0x4) != 0,
                 ProgressValue = value,
                 HasProgressMax = (mask & 0x8) != 0,

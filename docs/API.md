@@ -207,12 +207,22 @@ Computed properties: `Clsid` (registration CLSID), `ClsidText` (handler ID or CL
 Fields: `HandlerSnapshot Handler`, `List<ItemSnapshot> Items`.
 
 #### `SyncRunItemResult`
-Per-item result fields: `string HandlerName`, `Guid ItemId`, `string ItemIdText`, `string ItemName`, `string StatusType`, `string StatusText`, `string Detail`, `bool IsTerminal`.
+Per-item result fields: `string HandlerName`, `Guid ItemId`, `string ItemIdText`, `string ItemName`, `string StatusType`, `string StatusText`, `string Detail`, `bool IsTerminal`, `SyncRunStatus Status`, `SyncSeverity Severity`, `int ErrorCount`, `int ConflictCount`.
 
 Typical `StatusType` values: `PENDING`, `UPDATING`, `SUCCEEDED`, `FAILED`, `SKIPPED`, `STOPPED`, `UNKNOWN`. `ItemIdText` contains the provider item key for modern items.
 
+`Status` and `Severity` are the structured, localization-independent status values for UI logic. `StatusType`, `StatusText` and `Detail` remain human-readable compatibility fields and must not be parsed to determine error/warning state. The legacy runner maps native `SYNCMGRSTATUS` values and `SYNCMGRLOGLEVEL` log levels; the modern runner maps `ISyncMgrSyncResult.Result` status plus its `cError` / `cConflicts` counts.
+
 #### `ProgressSnapshot`
-Fields: `HandlerName`, `ItemName`, `ItemId`, `HasStatusText`, `StatusText`, `HasStatusType`, `StatusType`, `HasProgressValue`, `ProgressValue`, `HasProgressMax`, `ProgressMax`, `UpdatedUtc`.
+Fields: `HandlerName`, `ItemName`, `ItemId`, `HasStatusText`, `StatusText`, `HasStatusType`, `StatusType`, `SyncRunStatus Status`, `SyncSeverity Severity`, `HasProgressValue`, `ProgressValue`, `HasProgressMax`, `ProgressMax`, `UpdatedUtc`.
+
+#### `SyncRunStatus`, `SyncSeverity`, `SyncStatus`
+
+- `SyncRunStatus`: `Unknown`, `Pending`, `Updating`, `UpdatingIndeterminate`, `Succeeded`, `Failed`, `Paused`, `Resuming`, `Skipped`, `Stopped`, `Deleted`.
+- `SyncSeverity`: `None`, `Information`, `Warning`, `Error` (ordered from lowest to highest).
+- `SyncStatus` helpers: `FromLegacyStatus(uint)`, `Parse(string statusType)`, `SeverityOf(SyncRunStatus)`, `FromLegacyLogLevel(uint)`, `Max(SyncSeverity, SyncSeverity)`.
+
+A legacy `FAILED` status or log level 3 maps to `Error`; log level 2 maps to `Warning`. A modern result with `Errors > 0` maps to `Error`, otherwise `Conflicts > 0` maps to `Warning`. Severity only increases while a result is updated.
 
 #### `SyncRunner` (legacy XP)
 Constructors:
@@ -262,11 +272,11 @@ Members: `event Action<string> Log`; `void RequestCancelAll()`; `void RequestCan
 
 - `Found`, `ListControlId`, `WindowClass`, `DialogTitle`, `Headline`, `CurrentItemText`, `CurrentStatusText`, `SummaryText`
 - `HasProgress`, `ProgressValue`, `ProgressMin`, `ProgressMax`, `ProgressVisible`, `StopEnabled`
-- `Rows` (`ExternalSyncRow` with `Item`, `Status`, `Detail`), `Fingerprint`, `LogKey`
+- `Rows` (`ExternalSyncRow` with `Item`, `Status`, `Detail`, `State`), `Fingerprint`, `LogKey`
 - `IsCompletion` uses the dialog structure (list ID 1015 and hidden progress bar ID 1000), not localized text.
 - `ToLogLine()` / `ToDetailedText()` produce readable summaries.
 
-`ExternalSyncRow` fields: `Item`, `Status`, `Detail`.
+`ExternalSyncRow` fields: `Item`, `Status`, `Detail`, and `ExternalSyncRowState State` (`Unknown`, `Active`, `Succeeded`, `Warning`, `Error`). Because external `mobsync.exe` exposes only localized UI text, `ExternalSyncStatus.Classify(status, detail)` centralizes the best-effort mapping into the library; progress and completion detection remain structural.
 
 Example polling loop:
 

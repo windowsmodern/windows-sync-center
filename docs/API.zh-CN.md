@@ -207,12 +207,22 @@ bool saved = SyncHistoryStore.Append(session);
 字段：`HandlerSnapshot Handler`、`List<ItemSnapshot> Items`。
 
 #### `SyncRunItemResult`
-逐项结果字段：`string HandlerName`、`Guid ItemId`、`string ItemIdText`、`string ItemName`、`string StatusType`、`string StatusText`、`string Detail`、`bool IsTerminal`。
+逐项结果字段：`string HandlerName`、`Guid ItemId`、`string ItemIdText`、`string ItemName`、`string StatusType`、`string StatusText`、`string Detail`、`bool IsTerminal`、`SyncRunStatus Status`、`SyncSeverity Severity`、`int ErrorCount`、`int ConflictCount`。
 
 常见 `StatusType`：`PENDING`、`UPDATING`、`SUCCEEDED`、`FAILED`、`SKIPPED`、`STOPPED`、`UNKNOWN`。现代同步项的 `ItemIdText` 保存 provider item key。
 
+`Status` 和 `Severity` 是供界面逻辑使用的结构化状态，不依赖本地化文本；`StatusType`、`StatusText`、`Detail` 继续作为兼容/显示字符串保留，不应再通过解析它们判断错误/警告。旧后端把原生 `SYNCMGRSTATUS` 和 `SYNCMGRLOGLEVEL` 映射为这些字段；现代后端从 `ISyncMgrSyncResult.Result` 的状态及 `cError` / `cConflicts` 计数生成。
+
 #### `ProgressSnapshot`
-字段：`HandlerName`、`ItemName`、`ItemId`、`HasStatusText`、`StatusText`、`HasStatusType`、`StatusType`、`HasProgressValue`、`ProgressValue`、`HasProgressMax`、`ProgressMax`、`UpdatedUtc`。
+字段：`HandlerName`、`ItemName`、`ItemId`、`HasStatusText`、`StatusText`、`HasStatusType`、`StatusType`、`SyncRunStatus Status`、`SyncSeverity Severity`、`HasProgressValue`、`ProgressValue`、`HasProgressMax`、`ProgressMax`、`UpdatedUtc`。
+
+#### `SyncRunStatus`、`SyncSeverity`、`SyncStatus`
+
+- `SyncRunStatus`：`Unknown`、`Pending`、`Updating`、`UpdatingIndeterminate`、`Succeeded`、`Failed`、`Paused`、`Resuming`、`Skipped`、`Stopped`、`Deleted`。
+- `SyncSeverity`：`None`、`Information`、`Warning`、`Error`，按由低到高排序。
+- `SyncStatus` 辅助方法：`FromLegacyStatus(uint)`、`Parse(string statusType)`、`SeverityOf(SyncRunStatus)`、`FromLegacyLogLevel(uint)`、`Max(SyncSeverity, SyncSeverity)`。
+
+旧后端 `FAILED` 状态或日志级别 3 映射为 `Error`，日志级别 2 映射为 `Warning`。现代后端结果 `Errors > 0` 映射为 `Error`，否则 `Conflicts > 0` 映射为 `Warning`。同一结果更新过程中严重级别只升不降。
 
 #### `SyncRunner`（旧后端 XP）
 构造函数：
@@ -262,9 +272,10 @@ bool saved = SyncHistoryStore.Append(session);
 
 - `Found`、`ListControlId`、`WindowClass`、`DialogTitle`、`Headline`、`CurrentItemText`、`CurrentStatusText`、`SummaryText`
 - `HasProgress`、`ProgressValue`、`ProgressMin`、`ProgressMax`、`ProgressVisible`、`StopEnabled`
-- `Rows`（`ExternalSyncRow`：`Item`、`Status`、`Detail`）、`Fingerprint`、`LogKey`
+- `Rows`（`ExternalSyncRow`：`Item`、`Status`、`Detail`、`State`）、`Fingerprint`、`LogKey`
 - `IsCompletion` 基于窗口结构（列表 ID 1015、隐藏进度条 ID 1000）判断完成，不依赖本地化文本。
 - `ToLogLine()` / `ToDetailedText()` 生成可读摘要。
+- `ExternalSyncRow.State`（`ExternalSyncRowState`：`Unknown`、`Active`、`Succeeded`、`Warning`、`Error`）由库内 `ExternalSyncStatus.Classify(status, detail)` 统一计算。外部 `mobsync.exe` 只提供本地化 UI 文本，因此行级严重级别只能做集中式 best-effort 分类；进度/完成判断仍基于窗口结构。
 
 轮询示例：
 

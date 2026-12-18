@@ -50,7 +50,7 @@
 
 ## 明确限制
 
-- 通过 `ISyncMgrSynchronize` 回调只能拿到由本程序发起并持有回调的同步。系统自带 mobsync.exe 发起的同步，回调在 mobsync 手里，COM 接口拿不到；可通过轮询 mobsync 的 `SyncMgr_HwndDialog` 窗口读取其进度/状态（见下文“外部 mobsync 同步监视”），但这是 UI 读取，依赖窗口存在与 XP 控件布局。
+- 通过 `ISyncMgrSynchronize` 回调只能拿到由本程序发起并持有回调的同步。系统自带 mobsync.exe 发起的同步，回调在 mobsync 手里，COM 接口拿不到；可通过轮询 mobsync 的 `SyncMgr_HwndDialog` 窗口读取其进度/状态，但这是 UI 读取，依赖窗口存在与 XP 控件布局；进度与完成判断基于窗口结构，行级严重级别 `ExternalSyncRow.State` 则是库内对本地化状态文本的集中式 best-effort 分类。
 - `SYNCMGRITEM` 不包含底层文件夹路径或 PIDL。同步项图标来自处理器；底层文件夹的缩略图需要另用 XP Shell 的 `IExtractImage` / `IExtractIcon` / `SHGetFileInfo` 获取，并且需要具体处理器自己提供路径。
 - 上次同步时间取决于处理器是否提供；XP 没有全局统一的“上次同步时间”存储。
 - 停止通过回调返回取消码请求取消；界面单项会话的单项停止使用 `S_SYNCMGR_CANCELALL`。排队中的项会被跳过，进行中的项取决于处理器何时检查取消。
@@ -84,15 +84,16 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Configuration Release -Fil
 
 - `SyncCenter`：`Backend`、`IsModern`/`IsLegacy`、`BackendName`、`EnumerateAll(log)`、`OpenSystemUI(log)`
 - `HandlerSnapshot` / `ItemSnapshot` / `HandlerRegistration`：处理器与同步项快照
-- `SyncJob` / `SyncRunner` / `ModernSyncRunner`：同步执行、进度与结果
+- `SyncJob` / `SyncRunner` / `ModernSyncRunner`：同步执行、进度与结果；`SyncRunItemResult` / `ProgressSnapshot` 提供结构化 `Status` / `Severity`
 - `SyncHistoryStore` / `SyncHistoryBuilder` / `SyncHistorySession` / `SyncHistoryEntry`：同步历史
 - `SettingsStore` / `AppSettings`：设置持久化
-- `ExternalSyncMonitor` / `ExternalSyncState`：外部 mobsync 窗口监视
+- `SyncStatus` / `SyncRunStatus` / `SyncSeverity`：与本地化无关的状态/严重级别映射
+- `ExternalSyncMonitor` / `ExternalSyncState` / `ExternalSyncRowState`：外部 mobsync 窗口监视
 - `ScheduledSync` / `TaskSchedulerHelper`：静默计划同步与任务计划注册
 - `PropertiesRunner`：XP 属性对话框
 
 ## 代码结构
 
-- `src/Win32.SyncCenter/`（类库）：`SyncMgrInterop.cs`、`SyncDiscovery.cs`、`SyncRunner.cs`、`SyncHistory.cs`、`Settings.cs`、`PropertiesRunner.cs`、`ExternalSyncMonitor.cs`、`MessagePump.cs`、`SyncCenter.cs`、`ScheduledSync.cs`、`TaskSchedulerHelper.cs`、`SyncMgrModernInterop.cs`、`ModernSyncCenter.cs`、`ModernSyncRunner.cs`、`Models.cs`、`IconUtil.cs`、`Properties/AssemblyInfo.cs`
+- `src/Win32.SyncCenter/`（类库）：`SyncMgrInterop.cs`、`SyncDiscovery.cs`、`SyncRunner.cs`、`SyncHistory.cs`、`Settings.cs`、`PropertiesRunner.cs`、`ExternalSyncMonitor.cs`、`MessagePump.cs`、`SyncCenter.cs`、`ScheduledSync.cs`、`TaskSchedulerHelper.cs`、`SyncMgrModernInterop.cs`、`ModernSyncCenter.cs`、`ModernSyncRunner.cs`、`Models.cs`、`SyncStatus.cs`、`IconUtil.cs`、`Properties/AssemblyInfo.cs`
 - `src/Win32.SyncCenter.Demo/`（示例/诊断）：`MainForm.cs`、`Program.cs`、`Probe.cs`、`SyncProbe.cs`、`CancelProbe.cs`、`PropertiesProbe.cs`、`ExternalWatchProbe.cs`、`App.config`、`app.manifest`
 - `docs/`：API 文档

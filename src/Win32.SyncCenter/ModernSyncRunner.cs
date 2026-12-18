@@ -87,6 +87,8 @@ namespace Win32.SyncCenter
                     r.ItemName = item.Name;
                     r.StatusType = "PENDING";
                     r.StatusText = "等待同步";
+                    r.Status = SyncRunStatus.Pending;
+                    r.Severity = SyncSeverity.None;
                     _results.Add(r);
                 }
             }
@@ -133,6 +135,10 @@ namespace Win32.SyncCenter
                     copy.StatusText = r.StatusText;
                     copy.Detail = r.Detail;
                     copy.IsTerminal = r.IsTerminal;
+                    copy.Status = r.Status;
+                    copy.Severity = r.Severity;
+                    copy.ErrorCount = r.ErrorCount;
+                    copy.ConflictCount = r.ConflictCount;
                     list.Add(copy);
                 }
                 return list;
@@ -148,6 +154,11 @@ namespace Win32.SyncCenter
 
         private void MarkResult(string handlerName, string itemKey, string statusType, string statusText, bool terminal, string detail)
         {
+            MarkResult(handlerName, itemKey, statusType, statusText, terminal, detail, SyncSeverity.None, 0, 0);
+        }
+
+        private void MarkResult(string handlerName, string itemKey, string statusType, string statusText, bool terminal, string detail, SyncSeverity severityHint, int errorCount, int conflictCount)
+        {
             lock (_lock)
             {
                 foreach (SyncRunItemResult r in _results)
@@ -157,6 +168,10 @@ namespace Win32.SyncCenter
                         if (r.IsTerminal) continue;
                         r.StatusType = statusType;
                         r.StatusText = statusText ?? "";
+                        r.Status = SyncStatus.Parse(statusType);
+                        r.Severity = SyncStatus.Max(SyncStatus.SeverityOf(r.Status), severityHint);
+                        r.ErrorCount = errorCount;
+                        r.ConflictCount = conflictCount;
                         if (!string.IsNullOrEmpty(detail))
                         {
                             if (!string.IsNullOrEmpty(r.Detail)) r.Detail += " | ";
@@ -185,6 +200,8 @@ namespace Win32.SyncCenter
                 {
                     if (r.IsTerminal) continue;
                     r.StatusType = "FAILED";
+                    r.Status = SyncRunStatus.Failed;
+                    r.Severity = SyncSeverity.Error;
                     r.StatusText = reason;
                     r.Detail = reason;
                     r.IsTerminal = true;
@@ -338,9 +355,12 @@ namespace Win32.SyncCenter
                         string statusType = ModernSyncCenter.StatusTypeText(callback.Status);
                         string statusText = ModernSyncCenter.StatusText(callback.Status);
                         string detail = "错误数=" + callback.Errors + "，冲突数=" + callback.Conflicts;
+                        SyncSeverity severityHint = SyncSeverity.None;
+                        if (callback.Errors > 0) severityHint = SyncSeverity.Error;
+                        else if (callback.Conflicts > 0) severityHint = SyncSeverity.Warning;
                         foreach (ItemSnapshot item in activeItems)
                         {
-                            MarkResult(handlerName, item.Key, statusType, statusText, true, detail);
+                            MarkResult(handlerName, item.Key, statusType, statusText, true, detail, severityHint, unchecked((int)callback.Errors), unchecked((int)callback.Conflicts));
                         }
                     }
                     else
