@@ -196,10 +196,12 @@ Represents one handler and its items. Fields:
 - `HandlerRegistration Registration`, `string HandlerId`, `bool IsModern`, `string BackendName`, `uint InitFlags`
 - COM status: `int CoCreateHr`, `bool CoCreateOk`, `int GetHandlerInfoHr`, `int InitHr`, `bool InitializeOk`, `int EnumHr`, `bool EnumOk`
 - Identity/state: `string ComHandlerName`, `string Name`, `uint HandlerFlags`, `string TypeLabel`, `string Comment`, `bool? Active`, `bool? Enabled`, `bool? Connected`, `DateTime? LastSyncUtc`, `string LastSyncDisplay`
-- `uint Capabilities`, `uint Policies`, `System.Drawing.Bitmap Icon`
+- `uint Capabilities`, `uint Policies`, `System.Drawing.Bitmap Icon`, `System.Drawing.Bitmap Icon32`
 - `List<ItemSnapshot> Items`, `List<string> Messages`, `string Error`
 
 Computed properties: `Clsid` (registration CLSID), `ClsidText` (handler ID or CLSID in braces), `HandlerKey` (handler ID or CLSID in `D` format), `InitFlagsText`.
+
+`Icon` is the 16×16 handler bitmap. `Icon32` is a native 32×32 bitmap when the registered `DefaultIcon` or the handler's `HICON` provides one; it is `null` otherwise, in which case callers can fall back to `Icon`. The modern backend does not currently populate handler or item icons.
 
 ### 4.3 Syncing types
 
@@ -322,9 +324,26 @@ Creates the legacy handler, calls `ISyncMgrSynchronize.ShowProperties` for the i
 
 `SyncMgrApi` exposes HRESULT/flag formatting and constants: `S_OK`, `S_FALSE`, `E_FAIL`, `E_NOINTERFACE`, `E_ACCESSDENIED`, `E_OUTOFMEMORY`, `E_INVALIDARG`, `REGDB_E_CLASSNOTREG`, `S_SYNCMGR_MISSINGITEMS`, `S_SYNCMGR_CANCELITEM`, `S_SYNCMGR_CANCELALL`, `CLSCTX_ALL`; methods `HrText(int)`, `InitFlagsText(uint)`, `ItemFlagsText(uint)`, `HandlerFlagsText(uint)`, `StatusTypeText(uint)`.
 
-`IconUtil` exposes `ToBitmap(IntPtr hIcon, int size)`, `TryLoadFromIconLocation(string location)`, and `GetFallbackBitmap()`.
+`IconUtil` exposes `ToBitmap(IntPtr hIcon, int size)`, `TryLoadFromIconLocation(string location)` (16×16), `TryLoadFromIconLocation(string location, int size)` (large-icon extraction for sizes above 16), `ToBitmapIfNativeSize(IntPtr hIcon, int size)`, `GetFallbackBitmap()`, and `GetFallbackBitmap(int size)`.
 
 Low-level COM interop interfaces are public for advanced scenarios: `IEnumString`, `IEnumSyncMgrSyncItems`, `ISyncMgrControl`, `ISyncMgrHandler`, `ISyncMgrHandlerCollection`, `ISyncMgrHandlerInfo`, `ISyncMgrSynchronizeCallback`, `ISyncMgrSyncItem`, `ISyncMgrSyncItemContainer`, `ISyncMgrSyncItemInfo`, `ISyncMgrSyncResult`. Their signatures mirror the Windows SDK.
+
+### 4.10 `SyncTimeFormatter`
+
+Formats a UTC last-sync timestamp without embedding relative-time rules in the caller.
+
+| Member | Description |
+|---|---|
+| `string Format(DateTime utc, Func<string, string> resourceProvider)` | Formats a UTC timestamp relative to local `DateTime.Now`. |
+| `string Format(DateTime utc, DateTime nowLocal, Func<string, string> resourceProvider)` | Formats relative to the supplied local reference time (useful for deterministic tests). |
+
+The formatter resolves text in this order:
+
+1. **Windows Shell friendly date.** On Windows, `PSFormatForDisplayAlloc` is called for `PKEY_DateModified` with `PDFF_RELATIVEDATE` (also tried with `PDFF_PREFERFRIENDLY`). The returned text is reused only if it differs from Windows' absolute date/time formats, contains letters, and does not contain the local year. If Windows returns only an absolute date, or `propsys.dll` is unavailable (for example on XP), formatting falls through.
+2. **Compact resource templates.** `resourceProvider` is called with the public key constants: `JustNowKey` (`TILE_SYNC_TIME_JUSTNOW`), `MinuteKey` / `MinutesKey`, `HourKey` / `HoursKey`, `YesterdayKey`, `DayKey` / `DaysKey`. Values below one minute use "Just now"; below one hour use minutes; the same local calendar day uses hours; the previous calendar day uses "Yesterday"; earlier dates use days. The singular minute/hour keys are optional and fall back to the plural key. A missing, empty or malformed template falls through.
+3. **System-culture absolute time.** `ToString("g", CultureInfo.CurrentCulture)` uses the current culture's short date/time pattern.
+
+`resourceProvider` may return `null` for missing keys. Exceptions thrown by the provider are treated as missing resources.
 
 ## 5. More usage examples
 

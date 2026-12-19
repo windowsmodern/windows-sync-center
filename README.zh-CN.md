@@ -53,6 +53,8 @@
 - 通过 `ISyncMgrSynchronize` 回调只能拿到由本程序发起并持有回调的同步。系统自带 mobsync.exe 发起的同步，回调在 mobsync 手里，COM 接口拿不到；可通过轮询 mobsync 的 `SyncMgr_HwndDialog` 窗口读取其进度/状态，但这是 UI 读取，依赖窗口存在与 XP 控件布局；进度与完成判断基于窗口结构，行级严重级别 `ExternalSyncRow.State` 则是库内对本地化状态文本的集中式 best-effort 分类。
 - `SYNCMGRITEM` 不包含底层文件夹路径或 PIDL。同步项图标来自处理器；底层文件夹的缩略图需要另用 XP Shell 的 `IExtractImage` / `IExtractIcon` / `SHGetFileInfo` 获取，并且需要具体处理器自己提供路径。
 - 上次同步时间取决于处理器是否提供；XP 没有全局统一的“上次同步时间”存储。
+- `SyncTimeFormatter` 按三级回退格式化上次同步时间：先尝试 Windows Shell 友好/相对日期，再使用精简的资源模板，最后回退到当前区域性的绝对日期时间。
+- 处理器图标区分规格：`HandlerSnapshot.Icon` 为 16×16，`HandlerSnapshot.Icon32` 在注册的 DefaultIcon 或处理器的 `HICON` 原生提供 32×32 图标时填充。
 - 停止通过回调返回取消码请求取消；界面单项会话的单项停止使用 `S_SYNCMGR_CANCELALL`。排队中的项会被跳过，进行中的项取决于处理器何时检查取消。
 
 ## 打开与构建
@@ -88,12 +90,13 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Configuration Release -Fil
 - `SyncHistoryStore` / `SyncHistoryBuilder` / `SyncHistorySession` / `SyncHistoryEntry`：同步历史
 - `SettingsStore` / `AppSettings`：设置持久化
 - `SyncStatus` / `SyncRunStatus` / `SyncSeverity`：与本地化无关的状态/严重级别映射
+- `SyncTimeFormatter`：上次同步时间格式化（Windows 友好日期 → 资源模板相对时间 → 系统区域性绝对时间）
 - `ExternalSyncMonitor` / `ExternalSyncState` / `ExternalSyncRowState`：外部 mobsync 窗口监视
 - `ScheduledSync` / `TaskSchedulerHelper`：静默计划同步与任务计划注册
 - `PropertiesRunner`：XP 属性对话框
 
 ## 代码结构
 
-- `src/Win32.SyncCenter/`（类库）：`SyncMgrInterop.cs`、`SyncDiscovery.cs`、`SyncRunner.cs`、`SyncHistory.cs`、`Settings.cs`、`PropertiesRunner.cs`、`ExternalSyncMonitor.cs`、`MessagePump.cs`、`SyncCenter.cs`、`ScheduledSync.cs`、`TaskSchedulerHelper.cs`、`SyncMgrModernInterop.cs`、`ModernSyncCenter.cs`、`ModernSyncRunner.cs`、`Models.cs`、`SyncStatus.cs`、`IconUtil.cs`、`Properties/AssemblyInfo.cs`
+- `src/Win32.SyncCenter/`（类库）：`SyncMgrInterop.cs`、`SyncDiscovery.cs`、`SyncRunner.cs`、`SyncHistory.cs`、`Settings.cs`、`PropertiesRunner.cs`、`ExternalSyncMonitor.cs`、`MessagePump.cs`、`SyncCenter.cs`、`ScheduledSync.cs`、`TaskSchedulerHelper.cs`、`SyncMgrModernInterop.cs`、`ModernSyncCenter.cs`、`ModernSyncRunner.cs`、`Models.cs`、`SyncStatus.cs`、`SyncTimeFormatter.cs`、`IconUtil.cs`、`Properties/AssemblyInfo.cs`
 - `src/Win32.SyncCenter.Demo/`（示例/诊断）：`MainForm.cs`、`Program.cs`、`Probe.cs`、`SyncProbe.cs`、`CancelProbe.cs`、`PropertiesProbe.cs`、`ExternalWatchProbe.cs`、`App.config`、`app.manifest`
 - `docs/`：API 文档

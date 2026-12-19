@@ -196,10 +196,12 @@ bool saved = SyncHistoryStore.Append(session);
 - `HandlerRegistration Registration`、`string HandlerId`、`bool IsModern`、`string BackendName`、`uint InitFlags`
 - COM 状态：`int CoCreateHr`、`bool CoCreateOk`、`int GetHandlerInfoHr`、`int InitHr`、`bool InitializeOk`、`int EnumHr`、`bool EnumOk`
 - 标识与状态：`string ComHandlerName`、`string Name`、`uint HandlerFlags`、`string TypeLabel`、`string Comment`、`bool? Active`、`bool? Enabled`、`bool? Connected`、`DateTime? LastSyncUtc`、`string LastSyncDisplay`
-- `uint Capabilities`、`uint Policies`、`System.Drawing.Bitmap Icon`
+- `uint Capabilities`、`uint Policies`、`System.Drawing.Bitmap Icon`、`System.Drawing.Bitmap Icon32`
 - `List<ItemSnapshot> Items`、`List<string> Messages`、`string Error`
 
 计算属性：`Clsid`（注册 CLSID）、`ClsidText`（HandlerId 或带花括号 CLSID）、`HandlerKey`（HandlerId 或 `D` 格式 CLSID）、`InitFlagsText`。
+
+`Icon` 是 16×16 的处理器位图。`Icon32` 仅在注册的 `DefaultIcon` 或处理器的 `HICON` 原生提供 32×32 图标时填充；否则为 `null`，调用方可回退到 `Icon`。现代后端目前不填充处理器或同步项图标。
 
 ### 4.3 同步相关类型
 
@@ -321,9 +323,26 @@ while (true)
 
 `SyncMgrApi` 提供 HRESULT/标志格式化及常量：`S_OK`、`S_FALSE`、`E_FAIL`、`E_NOINTERFACE`、`E_ACCESSDENIED`、`E_OUTOFMEMORY`、`E_INVALIDARG`、`REGDB_E_CLASSNOTREG`、`S_SYNCMGR_MISSINGITEMS`、`S_SYNCMGR_CANCELITEM`、`S_SYNCMGR_CANCELALL`、`CLSCTX_ALL`；方法 `HrText(int)`、`InitFlagsText(uint)`、`ItemFlagsText(uint)`、`HandlerFlagsText(uint)`、`StatusTypeText(uint)`。
 
-`IconUtil` 提供 `ToBitmap(IntPtr hIcon, int size)`、`TryLoadFromIconLocation(string location)`、`GetFallbackBitmap()`。
+`IconUtil` 提供 `ToBitmap(IntPtr hIcon, int size)`、`TryLoadFromIconLocation(string location)`（16×16）、`TryLoadFromIconLocation(string location, int size)`（大于 16 时提取大图标）、`ToBitmapIfNativeSize(IntPtr hIcon, int size)`、`GetFallbackBitmap()`、`GetFallbackBitmap(int size)`。
 
 为高级 COM 互操作公开的接口：`IEnumString`、`IEnumSyncMgrSyncItems`、`ISyncMgrControl`、`ISyncMgrHandler`、`ISyncMgrHandlerCollection`、`ISyncMgrHandlerInfo`、`ISyncMgrSynchronizeCallback`、`ISyncMgrSyncItem`、`ISyncMgrSyncItemContainer`、`ISyncMgrSyncItemInfo`、`ISyncMgrSyncResult`。签名与 Windows SDK 对应。
+
+### 4.10 `SyncTimeFormatter`
+
+用于把 UTC 的上次同步时间格式化为显示文本，调用方无需自己维护相对时间规则。
+
+| 成员 | 说明 |
+|---|---|
+| `string Format(DateTime utc, Func<string, string> resourceProvider)` | 以当前本地时间 `DateTime.Now` 为参考格式化 UTC 时间戳。 |
+| `string Format(DateTime utc, DateTime nowLocal, Func<string, string> resourceProvider)` | 以指定的本地参考时间格式化，便于确定性测试。 |
+
+格式化按以下顺序选择结果：
+
+1. **Windows Shell 友好日期。** 在 Windows 上以 `PDFF_RELATIVEDATE`（并尝试附加 `PDFF_PREFERFRIENDLY`）对 `PKEY_DateModified` 调用 `PSFormatForDisplayAlloc`。只有返回值与 Windows 绝对日期/时间格式不同、包含文字且不包含本地年份时才采用。若 Windows 只返回绝对日期，或 `propsys.dll` 不可用（例如 XP），则进入下一步。
+2. **精简资源模板。** 用公开的键常量调用 `resourceProvider`：`JustNowKey`（`TILE_SYNC_TIME_JUSTNOW`）、`MinuteKey` / `MinutesKey`、`HourKey` / `HoursKey`、`YesterdayKey`、`DayKey` / `DaysKey`。小于 1 分钟使用“刚刚”；小于 1 小时使用分钟；同一本地日历日使用小时；前一个日历日使用“昨天”；更早的日期使用天数。分钟/小时的英文单数键是可选的，缺失时回退到复数键。模板缺失、为空或格式错误时进入下一步。
+3. **系统区域性绝对时间。** `ToString("g", CultureInfo.CurrentCulture)` 使用当前区域性的短日期/时间格式。
+
+`resourceProvider` 对缺失键可以返回 `null`；提供程序抛出的异常按资源缺失处理。
 
 ## 5. 更多使用示例
 

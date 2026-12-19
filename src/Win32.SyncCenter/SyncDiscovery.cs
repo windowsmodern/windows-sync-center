@@ -204,6 +204,7 @@ namespace Win32.SyncCenter
             var snap = new HandlerSnapshot { Registration = reg, InitFlags = initFlags };
             snap.Name = FirstNonEmpty(reg.DefaultName, "处理器 " + reg.Clsid.ToString("B"));
             snap.Icon = IconUtil.TryLoadFromIconLocation(reg.DefaultIcon);
+            snap.Icon32 = IconUtil.TryLoadFromIconLocation(reg.DefaultIcon, 32);
             ISyncMgrSynchronize sync = null;
             ISyncMgrEnumItems en = null;
             try
@@ -232,6 +233,8 @@ namespace Win32.SyncCenter
                         snap.HandlerFlags = info.SyncMgrHandlerFlags;
                         Bitmap comIcon = IconUtil.ToBitmap(info.hIcon, 16);
                         if (comIcon != null) snap.Icon = comIcon;
+                        Bitmap comIcon32 = IconUtil.ToBitmapIfNativeSize(info.hIcon, 32);
+                        if (comIcon32 != null) snap.Icon32 = comIcon32;
                     }
                     finally
                     {

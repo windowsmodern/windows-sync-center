@@ -41,6 +41,11 @@ namespace Win32.SyncCenter
 
         public static Bitmap TryLoadFromIconLocation(string location)
         {
+            return TryLoadFromIconLocation(location, 16);
+        }
+
+        public static Bitmap TryLoadFromIconLocation(string location, int size)
+        {
             if (string.IsNullOrEmpty(location)) return null;
             try
             {
@@ -58,6 +63,14 @@ namespace Win32.SyncCenter
                         file = expanded.Substring(0, comma).Trim().Trim('"');
                     }
                 }
+                if (size > 16)
+                {
+                    var large = new IntPtr[1];
+                    uint largeCount = ExtractIconEx(file, index, large, null, 1);
+                    if (largeCount == 0 || large[0] == IntPtr.Zero) return null;
+                    try { return ToBitmap(large[0], size); }
+                    finally { DestroyIcon(large[0]); }
+                }
                 var small = new IntPtr[1];
                 uint count = ExtractIconEx(file, index, null, small, 1);
                 if (count == 0 || small[0] == IntPtr.Zero)
@@ -74,10 +87,32 @@ namespace Win32.SyncCenter
             catch { return null; }
         }
 
+        /// <summary>Returns a bitmap only when the source icon itself is at least the requested size.</summary>
+        public static Bitmap ToBitmapIfNativeSize(IntPtr hIcon, int size)
+        {
+            if (hIcon == IntPtr.Zero) return null;
+            try
+            {
+                using (var icon = Icon.FromHandle(hIcon))
+                using (var source = icon.ToBitmap())
+                {
+                    if (source.Width < size || source.Height < size) return null;
+                    if (source.Width == size && source.Height == size) return new Bitmap(source);
+                    return ToBitmap(hIcon, size);
+                }
+            }
+            catch { return null; }
+        }
+
         public static Bitmap GetFallbackBitmap()
         {
-            try { return ToBitmap(SystemIcons.Application.Handle, 16); }
-            catch { return new Bitmap(16, 16); }
+            return GetFallbackBitmap(16);
+        }
+
+        public static Bitmap GetFallbackBitmap(int size)
+        {
+            try { return ToBitmap(SystemIcons.Application.Handle, size); }
+            catch { return new Bitmap(size, size); }
         }
     }
 }
