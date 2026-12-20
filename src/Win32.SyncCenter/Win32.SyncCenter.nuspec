@@ -7,6 +7,7 @@
     <authors>BruceWinter</authors>
     <owners>BruceWinter</owners>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <license type="file">LICENSE</license>
     <description>Unified Windows Sync Center library for Windows XP through Windows 10. Supports legacy ISyncMgrSynchronize/Synchronization Manager on XP and modern ISyncMgrHandler/ISyncMgrControl on Vista and later.</description>
     <language>zh-CN</language>
     <dependencies>
@@ -19,5 +20,6 @@
   <files>
     <file src="bin\Release\Win32.SyncCenter.dll" target="lib\net40" />
     <file src="bin\Release\Win32.SyncCenter.pdb" target="lib\net40" />
+    <file src="..\..\LICENSE" target="LICENSE" />
   </files>
 </package>
