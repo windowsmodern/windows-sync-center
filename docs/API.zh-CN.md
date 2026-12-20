@@ -201,7 +201,9 @@ bool saved = SyncHistoryStore.Append(session);
 
 计算属性：`Clsid`（注册 CLSID）、`ClsidText`（HandlerId 或带花括号 CLSID）、`HandlerKey`（HandlerId 或 `D` 格式 CLSID）、`InitFlagsText`。
 
-`Icon` 是 16×16 的处理器位图。`Icon32` 仅在注册的 `DefaultIcon` 或处理器的 `HICON` 原生提供 32×32 图标时填充；否则为 `null`，调用方可回退到 `Icon`。现代后端目前不填充处理器或同步项图标。
+`Icon` 是 16×16 的处理器位图。`Icon32` 仅在注册的 `DefaultIcon` 或处理器的 `HICON` 原生提供 32×32 图标时填充；否则为 `null`，调用方可回退到 `Icon`。
+
+旧后端从处理器注册的 `DefaultIcon` 和 `SYNCMGRHANDLERINFO.hIcon` 读取图标。现代后端读取 `SyncMgr\Handlers\{handler}` 下的 `DefaultIcon` 值（例如脱机文件的 `%SystemRoot%\System32\cscui.dll,-1200`），并据此填充 `Icon` 和 `Icon32`。运行时动态提供的 `SYNCMGR_OBJECTID_Icon` 对象以及现代同步项图标目前尚未填充。对于无法激活的现代处理器，`Name` 会先回退到注册表键的默认值（若存在），最后才使用 `HandlerId`。
 
 ### 4.3 同步相关类型
 

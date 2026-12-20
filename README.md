@@ -33,7 +33,8 @@ A unified Windows Sync Center library for Windows XP through Windows 10.
   - starts/stops synchronization through `ISyncMgrControl` and gets final results through `ISyncMgrSyncResult`
   - automatically falls back to handler-level sync when a modern handler exposes no child items
 - Monitors external `mobsync.exe` windows and reads real-time progress from the progress bar HWND (`PBM_GETPOS` / `PBM_GETRANGE`); completion is detected by window structure, independent of localized UI text.
-- Provides native-size handler icons: `HandlerSnapshot.Icon` is 16×16 and `HandlerSnapshot.Icon32` is 32×32 when the registered DefaultIcon or handler `HICON` supplies a native 32×32 icon.
+- Provides native-size handler icons: `HandlerSnapshot.Icon` is 16×16 and `HandlerSnapshot.Icon32` is 32×32 when available. The legacy backend reads the registered `DefaultIcon` and handler `HICON`; the modern backend reads the handler registry `DefaultIcon` value (for example `%SystemRoot%\System32\cscui.dll,-1200` for Offline Files).
+- Modern handlers that fail to activate keep a display name: the `SyncMgr\Handlers` registry key default value is used as a fallback before the handler ID/GUID.
 - `SyncTimeFormatter` formats last-sync timestamps with a three-stage fallback: Windows Shell friendly/relative date, compact resource templates, then the current-culture absolute date/time.
 - Sync history persisted to `%LOCALAPPDATA%\XpSyncCenter\sync-history.xml` (up to 100 sessions).
 - Tray icon, balloon notifications, minimize-to-tray, auto-sync while the program is running, and a settings page saved to `%LOCALAPPDATA%\XpSyncCenter\settings.xml`.
@@ -50,7 +51,7 @@ A unified Windows Sync Center library for Windows XP through Windows 10.
 - `SYNCMGRITEM` does not contain the underlying folder path or PIDL; folder thumbnails require a handler-specific path plus Shell APIs such as `IExtractImage` / `IExtractIcon` / `SHGetFileInfo`.
 - Last sync time depends on the handler; XP has no single global storage for it.
 - Legacy stop is cooperative: the handler checks the cancellation return from `Progress`, so an in-progress item may still complete.
-- Modern item properties are not exposed through the legacy `ShowProperties` path; use the system Sync Center. Modern backend handler/item icons are not currently provided.
+- Modern item properties are not exposed through the legacy `ShowProperties` path; use the system Sync Center. Modern handler icons are loaded from the registered `DefaultIcon`; runtime `SYNCMGR_OBJECTID_Icon` objects and modern item icons are not currently populated.
 
 ## Build
 

@@ -201,7 +201,9 @@ Represents one handler and its items. Fields:
 
 Computed properties: `Clsid` (registration CLSID), `ClsidText` (handler ID or CLSID in braces), `HandlerKey` (handler ID or CLSID in `D` format), `InitFlagsText`.
 
-`Icon` is the 16×16 handler bitmap. `Icon32` is a native 32×32 bitmap when the registered `DefaultIcon` or the handler's `HICON` provides one; it is `null` otherwise, in which case callers can fall back to `Icon`. The modern backend does not currently populate handler or item icons.
+`Icon` is the 16×16 handler bitmap. `Icon32` is a native 32×32 bitmap when the registered `DefaultIcon` or the handler's `HICON` provides one; it is `null` otherwise, in which case callers can fall back to `Icon`.
+
+The legacy backend reads `DefaultIcon` from the handler registration and `SYNCMGRHANDLERINFO.hIcon`. The modern backend reads the `DefaultIcon` value under `SyncMgr\Handlers\{handler}` (for example `%SystemRoot%\System32\cscui.dll,-1200` for Offline Files) and populates both `Icon` and `Icon32` from it. Dynamic `SYNCMGR_OBJECTID_Icon` objects and modern item icons are not populated yet. For a modern handler that cannot be activated, `Name` falls back to the registry key's default value when present and only then to `HandlerId`.
 
 ### 4.3 Syncing types
 

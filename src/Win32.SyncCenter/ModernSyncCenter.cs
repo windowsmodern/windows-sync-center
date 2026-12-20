@@ -107,9 +107,14 @@ namespace Win32.SyncCenter
                         try
                         {
                             string defaultName = null;
+                            string defaultIcon = null;
                             using (RegistryKey key = baseKey.OpenSubKey(subName))
                             {
-                                if (key != null) defaultName = key.GetValue(null) as string;
+                                if (key != null)
+                                {
+                                    defaultName = key.GetValue(null) as string;
+                                    defaultIcon = ReadDefaultIcon(key);
+                                }
                             }
                             Guid clsid;
                             if (!Guid.TryParse(subName, out clsid))
@@ -123,14 +128,14 @@ namespace Win32.SyncCenter
                             ISyncMgrHandler handler = CreateHandler(clsid, out hrCreate);
                             if (handler == null)
                             {
-                                var fail = NewFailedHandler(handlerId, hiveName + "\\Handlers\\" + subName, "CoCreateInstance(ISyncMgrHandler) -> " + HrText(hrCreate));
+                                var fail = NewFailedHandler(handlerId, defaultName, defaultIcon, hiveName + "\\Handlers\\" + subName, "CoCreateInstance(ISyncMgrHandler) -> " + HrText(hrCreate));
                                 result.Add(fail);
                                 SafeLog(log, "现代处理器创建失败 " + subName + ": " + HrText(hrCreate));
                                 continue;
                             }
                             try
                             {
-                                HandlerSnapshot snap = BuildHandlerSnapshot(handlerId, handler, clsid, defaultName, hiveName + "\\Handlers\\" + subName, hrCreate, log);
+                                HandlerSnapshot snap = BuildHandlerSnapshot(handlerId, handler, clsid, defaultName, defaultIcon, hiveName + "\\Handlers\\" + subName, hrCreate, log);
                                 result.Add(snap);
                             }
                             finally { SafeRelease(handler); }
@@ -172,6 +177,15 @@ namespace Win32.SyncCenter
                             catch { coll = null; }
                             finally { try { Marshal.Release(pColl); } catch { } }
                             if (coll == null) continue;
+                            string collectionIcon = null;
+                            try
+                            {
+                                using (RegistryKey collectionKey = baseKey.OpenSubKey(subName))
+                                {
+                                    if (collectionKey != null) collectionIcon = ReadDefaultIcon(collectionKey);
+                                }
+                            }
+                            catch { }
                             try
                             {
                                 IEnumString en;
@@ -196,7 +210,7 @@ namespace Win32.SyncCenter
                                         hr = coll.BindToHandler(handlerId, ref iidHandler, out pHandler);
                                         if (hr < 0 || pHandler == IntPtr.Zero)
                                         {
-                                            var fail = NewFailedHandler(handlerId, hiveName + "\\HandlerCollections\\" + subName, "BindToHandler -> " + HrText(hr));
+                                            var fail = NewFailedHandler(handlerId, null, collectionIcon, hiveName + "\\HandlerCollections\\" + subName, "BindToHandler -> " + HrText(hr));
                                             result.Add(fail);
                                             SafeLog(log, "绑定现代处理器失败 " + handlerId + ": " + HrText(hr));
                                             continue;
@@ -207,13 +221,13 @@ namespace Win32.SyncCenter
                                         finally { try { Marshal.Release(pHandler); } catch { } }
                                         if (handler == null)
                                         {
-                                            var fail = NewFailedHandler(handlerId, hiveName + "\\HandlerCollections\\" + subName, "无法包装 ISyncMgrHandler");
+                                            var fail = NewFailedHandler(handlerId, null, collectionIcon, hiveName + "\\HandlerCollections\\" + subName, "无法包装 ISyncMgrHandler");
                                             result.Add(fail);
                                             continue;
                                         }
                                         try
                                         {
-                                            HandlerSnapshot snap = BuildHandlerSnapshot(handlerId, handler, Guid.Empty, null, hiveName + "\\HandlerCollections\\" + subName, hr, log);
+                                            HandlerSnapshot snap = BuildHandlerSnapshot(handlerId, handler, Guid.Empty, null, collectionIcon, hiveName + "\\HandlerCollections\\" + subName, hr, log);
                                             result.Add(snap);
                                         }
                                         finally { SafeRelease(handler); }
@@ -230,20 +244,58 @@ namespace Win32.SyncCenter
             catch (Exception ex) { SafeLog(log, "读取 HandlerCollections 注册表失败: " + hiveName + "\\" + path + " : " + ex.Message); }
         }
 
-        private static HandlerSnapshot NewFailedHandler(string handlerId, string source, string error)
+        private static string ReadDefaultIcon(RegistryKey key)
+        {
+            if (key == null) return null;
+            try
+            {
+                using (RegistryKey iconKey = key.OpenSubKey("DefaultIcon"))
+                {
+                    if (iconKey != null)
+                    {
+                        string value = iconKey.GetValue(null) as string;
+                        if (!string.IsNullOrEmpty(value)) return value;
+                    }
+                }
+            }
+            catch { }
+            try { return key.GetValue("DefaultIcon") as string; }
+            catch { return null; }
+        }
+
+        private static void LoadConfiguredIcon(HandlerSnapshot snap, string iconLocation)
+        {
+            if (snap == null || string.IsNullOrEmpty(iconLocation)) return;
+            try
+            {
+                if (snap.Icon == null) snap.Icon = IconUtil.TryLoadFromIconLocation(iconLocation);
+                if (snap.Icon32 == null) snap.Icon32 = IconUtil.TryLoadFromIconLocation(iconLocation, 32);
+                string icon = snap.Icon != null ? snap.Icon.Width + "x" + snap.Icon.Height : "null";
+                string icon32 = snap.Icon32 != null ? snap.Icon32.Width + "x" + snap.Icon32.Height : "null";
+                snap.Messages.Add("DefaultIcon: " + iconLocation + " -> Icon=" + icon + ", Icon32=" + icon32);
+            }
+            catch (Exception ex)
+            {
+                snap.Messages.Add("DefaultIcon 加载异常: " + ex.Message);
+            }
+        }
+
+        private static HandlerSnapshot NewFailedHandler(string handlerId, string fallbackName, string fallbackIcon, string source, string error)
         {
             var snap = new HandlerSnapshot();
             snap.IsModern = true;
             snap.HandlerId = handlerId;
             snap.BackendName = "Windows Vista+ Sync Center (ISyncMgrHandler)";
-            snap.Name = handlerId;
+            snap.Name = !string.IsNullOrEmpty(fallbackName) ? fallbackName : handlerId;
+            snap.ComHandlerName = snap.Name;
             snap.Error = error;
             snap.Messages.Add("Source: " + source);
+            LoadConfiguredIcon(snap, fallbackIcon);
             snap.Messages.Add(error);
             return snap;
         }
 
-        private static HandlerSnapshot BuildHandlerSnapshot(string handlerId, ISyncMgrHandler handler, Guid clsid, string fallbackName, string source, int createHr, Action<string> log)
+        private static HandlerSnapshot BuildHandlerSnapshot(string handlerId, ISyncMgrHandler handler, Guid clsid, string fallbackName, string fallbackIcon, string source, int createHr, Action<string> log)
         {
             var snap = new HandlerSnapshot();
             snap.IsModern = true;
@@ -255,6 +307,7 @@ namespace Win32.SyncCenter
             snap.CoCreateOk = true;
             snap.Messages.Add("Provider: " + snap.BackendName);
             snap.Messages.Add("Source: " + source);
+            LoadConfiguredIcon(snap, fallbackIcon);
             snap.Messages.Add("HandlerID: " + handlerId + (clsid != Guid.Empty ? "  CLSID: " + clsid.ToString("B") : ""));
             snap.Messages.Add("CoCreateInstance/BindToHandler -> " + HrText(createHr));
             try
