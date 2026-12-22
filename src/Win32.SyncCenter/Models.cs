@@ -69,6 +69,7 @@ namespace Win32.SyncCenter
         public uint Policies;
         public Bitmap Icon;
         public Bitmap Icon32;
+        public Bitmap IconHighRes;
         public List<ItemSnapshot> Items = new List<ItemSnapshot>();
         public List<string> Messages = new List<string>();
         public string Error;

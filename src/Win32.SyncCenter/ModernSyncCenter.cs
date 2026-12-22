@@ -270,9 +270,11 @@ namespace Win32.SyncCenter
             {
                 if (snap.Icon == null) snap.Icon = IconUtil.TryLoadFromIconLocation(iconLocation);
                 if (snap.Icon32 == null) snap.Icon32 = IconUtil.TryLoadFromIconLocation(iconLocation, 32);
+                if (snap.IconHighRes == null) snap.IconHighRes = IconUtil.TryLoadFromIconLocation(iconLocation, 256);
                 string icon = snap.Icon != null ? snap.Icon.Width + "x" + snap.Icon.Height : "null";
                 string icon32 = snap.Icon32 != null ? snap.Icon32.Width + "x" + snap.Icon32.Height : "null";
-                snap.Messages.Add("DefaultIcon: " + iconLocation + " -> Icon=" + icon + ", Icon32=" + icon32);
+                string iconHighRes = snap.IconHighRes != null ? snap.IconHighRes.Width + "x" + snap.IconHighRes.Height : "null";
+                snap.Messages.Add("DefaultIcon: " + iconLocation + " -> Icon=" + icon + ", Icon32=" + icon32 + ", IconHighRes=" + iconHighRes);
             }
             catch (Exception ex)
             {

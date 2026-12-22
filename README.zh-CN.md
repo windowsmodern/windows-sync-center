@@ -55,7 +55,7 @@
 - 现代后端仅从注册表 `DefaultIcon` 加载处理器图标，尚未请求运行时 `SYNCMGR_OBJECTID_Icon` 动态图标，也不填充现代同步项图标。
 - 上次同步时间取决于处理器是否提供；XP 没有全局统一的“上次同步时间”存储。
 - `SyncTimeFormatter` 按三级回退格式化上次同步时间：先尝试 Windows Shell 友好/相对日期，再使用精简的资源模板，最后回退到当前区域性的绝对日期时间。
-- 处理器图标区分规格：`HandlerSnapshot.Icon` 为 16×16，`HandlerSnapshot.Icon32` 在可用时提供原生 32×32 图标。旧后端读取注册的 `DefaultIcon` 与处理器 `HICON`；现代后端读取处理器注册表中的 `DefaultIcon`（例如脱机文件的 `%SystemRoot%\System32\cscui.dll,-1200`）。
+- 处理器图标区分规格：`HandlerSnapshot.Icon` 为 16×16，`HandlerSnapshot.Icon32` 在可用时提供原生 32×32 图标。旧后端读取注册的 `DefaultIcon` 与处理器 `HICON`；现代后端读取处理器注册表中的 `DefaultIcon`（例如脱机文件的 `%SystemRoot%\System32\cscui.dll,-1200`），并通过 `PrivateExtractIconsW` 将最高 256×256 的高清版本提取到 `HandlerSnapshot.IconHighRes`，使 UI 在 32 DIP 或 Windows 8.1/10 高 DPI 下缩小时仍然清晰。
 - 无法激活的现代处理器仍保留显示名称：优先使用 `SyncMgr\Handlers` 注册表键的默认值，最后才回退到处理器 ID/GUID。
 - 停止通过回调返回取消码请求取消；界面单项会话的单项停止使用 `S_SYNCMGR_CANCELALL`。排队中的项会被跳过，进行中的项取决于处理器何时检查取消。
 

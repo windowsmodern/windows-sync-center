@@ -196,14 +196,14 @@ bool saved = SyncHistoryStore.Append(session);
 - `HandlerRegistration Registration`、`string HandlerId`、`bool IsModern`、`string BackendName`、`uint InitFlags`
 - COM 状态：`int CoCreateHr`、`bool CoCreateOk`、`int GetHandlerInfoHr`、`int InitHr`、`bool InitializeOk`、`int EnumHr`、`bool EnumOk`
 - 标识与状态：`string ComHandlerName`、`string Name`、`uint HandlerFlags`、`string TypeLabel`、`string Comment`、`bool? Active`、`bool? Enabled`、`bool? Connected`、`DateTime? LastSyncUtc`、`string LastSyncDisplay`
-- `uint Capabilities`、`uint Policies`、`System.Drawing.Bitmap Icon`、`System.Drawing.Bitmap Icon32`
+- `uint Capabilities`、`uint Policies`、`System.Drawing.Bitmap Icon`、`System.Drawing.Bitmap Icon32`、`System.Drawing.Bitmap IconHighRes`
 - `List<ItemSnapshot> Items`、`List<string> Messages`、`string Error`
 
 计算属性：`Clsid`（注册 CLSID）、`ClsidText`（HandlerId 或带花括号 CLSID）、`HandlerKey`（HandlerId 或 `D` 格式 CLSID）、`InitFlagsText`。
 
-`Icon` 是 16×16 的处理器位图。`Icon32` 仅在注册的 `DefaultIcon` 或处理器的 `HICON` 原生提供 32×32 图标时填充；否则为 `null`，调用方可回退到 `Icon`。
+`Icon` 是 16×16 的处理器位图。`Icon32` 仅在注册的 `DefaultIcon` 或处理器的 `HICON` 原生提供 32×32 图标时填充；否则为 `null`，调用方可回退到 `Icon`。`IconHighRes` 是现代后端从图标资源提取的高分辨率位图（最高 256×256）；不可用时为 `null`，界面代码可在 32 DIP 或更高显示 DPI 下优先使用它进行缩放。
 
-旧后端从处理器注册的 `DefaultIcon` 和 `SYNCMGRHANDLERINFO.hIcon` 读取图标。现代后端读取 `SyncMgr\Handlers\{handler}` 下的 `DefaultIcon` 值（例如脱机文件的 `%SystemRoot%\System32\cscui.dll,-1200`），并据此填充 `Icon` 和 `Icon32`。运行时动态提供的 `SYNCMGR_OBJECTID_Icon` 对象以及现代同步项图标目前尚未填充。对于无法激活的现代处理器，`Name` 会先回退到注册表键的默认值（若存在），最后才使用 `HandlerId`。
+旧后端从处理器注册的 `DefaultIcon` 和 `SYNCMGRHANDLERINFO.hIcon` 读取图标。现代后端读取 `SyncMgr\Handlers\{handler}` 下的 `DefaultIcon` 值（例如脱机文件的 `%SystemRoot%\System32\cscui.dll,-1200`），并据此填充 `Icon`、`Icon32` 和 `IconHighRes`。高清图标通过 `PrivateExtractIconsW` 按请求的像素尺寸提取，失败时回退到 `ExtractIconEx`，不再局限于旧式 32×32 大图标资源。运行时动态提供的 `SYNCMGR_OBJECTID_Icon` 对象以及现代同步项图标目前尚未填充。对于无法激活的现代处理器，`Name` 会先回退到注册表键的默认值（若存在），最后才使用 `HandlerId`。
 
 ### 4.3 同步相关类型
 
@@ -325,7 +325,7 @@ while (true)
 
 `SyncMgrApi` 提供 HRESULT/标志格式化及常量：`S_OK`、`S_FALSE`、`E_FAIL`、`E_NOINTERFACE`、`E_ACCESSDENIED`、`E_OUTOFMEMORY`、`E_INVALIDARG`、`REGDB_E_CLASSNOTREG`、`S_SYNCMGR_MISSINGITEMS`、`S_SYNCMGR_CANCELITEM`、`S_SYNCMGR_CANCELALL`、`CLSCTX_ALL`；方法 `HrText(int)`、`InitFlagsText(uint)`、`ItemFlagsText(uint)`、`HandlerFlagsText(uint)`、`StatusTypeText(uint)`。
 
-`IconUtil` 提供 `ToBitmap(IntPtr hIcon, int size)`、`TryLoadFromIconLocation(string location)`（16×16）、`TryLoadFromIconLocation(string location, int size)`（大于 16 时提取大图标）、`ToBitmapIfNativeSize(IntPtr hIcon, int size)`、`GetFallbackBitmap()`、`GetFallbackBitmap(int size)`。
+`IconUtil` 提供 `ToBitmap(IntPtr hIcon, int size)`、`TryLoadFromIconLocation(string location)`（16×16）、`TryLoadFromIconLocation(string location, int size)`（大于 16 时通过 `PrivateExtractIconsW` 请求该像素尺寸，失败时回退到 `ExtractIconEx`）、`ToBitmapIfNativeSize(IntPtr hIcon, int size)`、`GetFallbackBitmap()`、`GetFallbackBitmap(int size)`。
 
 为高级 COM 互操作公开的接口：`IEnumString`、`IEnumSyncMgrSyncItems`、`ISyncMgrControl`、`ISyncMgrHandler`、`ISyncMgrHandlerCollection`、`ISyncMgrHandlerInfo`、`ISyncMgrSynchronizeCallback`、`ISyncMgrSyncItem`、`ISyncMgrSyncItemContainer`、`ISyncMgrSyncItemInfo`、`ISyncMgrSyncResult`。签名与 Windows SDK 对应。
 

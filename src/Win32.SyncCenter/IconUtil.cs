@@ -12,6 +12,9 @@ namespace Win32.SyncCenter
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
         private static extern uint ExtractIconEx(string lpszFile, int nIconIndex, IntPtr[] phiconLarge, IntPtr[] phiconSmall, uint nIcons);
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "PrivateExtractIconsW")]
+        private static extern uint PrivateExtractIcons(string lpszFile, int nIconIndex, int cxIcon, int cyIcon, IntPtr[] phicon, uint[] piconid, uint nIcons, uint flags);
+
         [DllImport("user32.dll")]
         private static extern bool DestroyIcon(IntPtr hIcon);
 
@@ -65,6 +68,18 @@ namespace Win32.SyncCenter
                 }
                 if (size > 16)
                 {
+                    try
+                    {
+                        var requested = new IntPtr[1];
+                        var resourceIds = new uint[1];
+                        uint requestedCount = PrivateExtractIcons(file, index, size, size, requested, resourceIds, 1, 0);
+                        if (requestedCount > 0 && requested[0] != IntPtr.Zero)
+                        {
+                            try { return ToBitmap(requested[0], size); }
+                            finally { DestroyIcon(requested[0]); }
+                        }
+                    }
+                    catch { }
                     var large = new IntPtr[1];
                     uint largeCount = ExtractIconEx(file, index, large, null, 1);
                     if (largeCount == 0 || large[0] == IntPtr.Zero) return null;
