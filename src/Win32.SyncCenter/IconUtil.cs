@@ -68,6 +68,9 @@ namespace Win32.SyncCenter
                 }
                 if (size > 16)
                 {
+                    // PrivateExtractIconsW is used for the modern, multi-resolution icon path.
+                    // Keep Windows XP on the legacy ExtractIconEx behaviour it shipped with.
+                    if (Environment.OSVersion.Version.Major >= 6)
                     try
                     {
                         var requested = new IntPtr[1];

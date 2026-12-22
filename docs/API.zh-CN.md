@@ -325,7 +325,7 @@ while (true)
 
 `SyncMgrApi` 提供 HRESULT/标志格式化及常量：`S_OK`、`S_FALSE`、`E_FAIL`、`E_NOINTERFACE`、`E_ACCESSDENIED`、`E_OUTOFMEMORY`、`E_INVALIDARG`、`REGDB_E_CLASSNOTREG`、`S_SYNCMGR_MISSINGITEMS`、`S_SYNCMGR_CANCELITEM`、`S_SYNCMGR_CANCELALL`、`CLSCTX_ALL`；方法 `HrText(int)`、`InitFlagsText(uint)`、`ItemFlagsText(uint)`、`HandlerFlagsText(uint)`、`StatusTypeText(uint)`。
 
-`IconUtil` 提供 `ToBitmap(IntPtr hIcon, int size)`、`TryLoadFromIconLocation(string location)`（16×16）、`TryLoadFromIconLocation(string location, int size)`（大于 16 时通过 `PrivateExtractIconsW` 请求该像素尺寸，失败时回退到 `ExtractIconEx`）、`ToBitmapIfNativeSize(IntPtr hIcon, int size)`、`GetFallbackBitmap()`、`GetFallbackBitmap(int size)`。
+`IconUtil` 提供 `ToBitmap(IntPtr hIcon, int size)`、`TryLoadFromIconLocation(string location)`（16×16）、`TryLoadFromIconLocation(string location, int size)`（在 Windows Vista 及更新系统上，大于 16 时通过 `PrivateExtractIconsW` 请求该像素尺寸，失败时回退到 `ExtractIconEx`；Windows XP 明确保持原有的 `ExtractIconEx` 路径）、`ToBitmapIfNativeSize(IntPtr hIcon, int size)`、`GetFallbackBitmap()`、`GetFallbackBitmap(int size)`。
 
 为高级 COM 互操作公开的接口：`IEnumString`、`IEnumSyncMgrSyncItems`、`ISyncMgrControl`、`ISyncMgrHandler`、`ISyncMgrHandlerCollection`、`ISyncMgrHandlerInfo`、`ISyncMgrSynchronizeCallback`、`ISyncMgrSyncItem`、`ISyncMgrSyncItemContainer`、`ISyncMgrSyncItemInfo`、`ISyncMgrSyncResult`。签名与 Windows SDK 对应。
 

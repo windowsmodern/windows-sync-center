@@ -326,7 +326,7 @@ Creates the legacy handler, calls `ISyncMgrSynchronize.ShowProperties` for the i
 
 `SyncMgrApi` exposes HRESULT/flag formatting and constants: `S_OK`, `S_FALSE`, `E_FAIL`, `E_NOINTERFACE`, `E_ACCESSDENIED`, `E_OUTOFMEMORY`, `E_INVALIDARG`, `REGDB_E_CLASSNOTREG`, `S_SYNCMGR_MISSINGITEMS`, `S_SYNCMGR_CANCELITEM`, `S_SYNCMGR_CANCELALL`, `CLSCTX_ALL`; methods `HrText(int)`, `InitFlagsText(uint)`, `ItemFlagsText(uint)`, `HandlerFlagsText(uint)`, `StatusTypeText(uint)`.
 
-`IconUtil` exposes `ToBitmap(IntPtr hIcon, int size)`, `TryLoadFromIconLocation(string location)` (16×16), `TryLoadFromIconLocation(string location, int size)` (for sizes above 16 requests that exact pixel size through `PrivateExtractIconsW`, falling back to `ExtractIconEx`), `ToBitmapIfNativeSize(IntPtr hIcon, int size)`, `GetFallbackBitmap()`, and `GetFallbackBitmap(int size)`.
+`IconUtil` exposes `ToBitmap(IntPtr hIcon, int size)`, `TryLoadFromIconLocation(string location)` (16×16), `TryLoadFromIconLocation(string location, int size)` (for sizes above 16 on Windows Vista and later, requests that exact pixel size through `PrivateExtractIconsW`, falling back to `ExtractIconEx`; Windows XP intentionally stays on its original `ExtractIconEx` path), `ToBitmapIfNativeSize(IntPtr hIcon, int size)`, `GetFallbackBitmap()`, and `GetFallbackBitmap(int size)`.
 
 Low-level COM interop interfaces are public for advanced scenarios: `IEnumString`, `IEnumSyncMgrSyncItems`, `ISyncMgrControl`, `ISyncMgrHandler`, `ISyncMgrHandlerCollection`, `ISyncMgrHandlerInfo`, `ISyncMgrSynchronizeCallback`, `ISyncMgrSyncItem`, `ISyncMgrSyncItemContainer`, `ISyncMgrSyncItemInfo`, `ISyncMgrSyncResult`. Their signatures mirror the Windows SDK.
 
